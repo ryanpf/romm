@@ -182,6 +182,8 @@ export function detailedRomFixture(
     all_user_states: [],
     user_screenshots: [],
     all_user_screenshots: [],
+    user_videos: [],
+    all_user_videos: [],
     user_collections: [],
     user_channels: [],
     channel_file_id: null,

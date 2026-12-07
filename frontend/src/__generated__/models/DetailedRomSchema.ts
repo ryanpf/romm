@@ -30,6 +30,8 @@ import type { UserNoteSchema } from './UserNoteSchema';
 import type { UserSaveSchema } from './UserSaveSchema';
 import type { UserScreenshotSchema } from './UserScreenshotSchema';
 import type { UserStateSchema } from './UserStateSchema';
+import type { UserVideoSchema } from './UserVideoSchema';
+import type { VideoSchema } from './VideoSchema';
 export type DetailedRomSchema = {
     id: number;
     igdb_id: (number | null);
@@ -348,6 +350,8 @@ export type DetailedRomSchema = {
      * The gallery screenshots the caller can see: their own and other users' public ones. Thumbnails captured with saves and states are not included.
      */
     all_user_screenshots: Array<UserScreenshotSchema>;
+    user_videos: Array<VideoSchema>;
+    all_user_videos: Array<UserVideoSchema>;
     /**
      * The collections containing the rom that the caller can see, both their own and other users' public ones, including smart collections.
      */

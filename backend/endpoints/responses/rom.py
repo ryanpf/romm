@@ -23,6 +23,8 @@ from endpoints.responses.assets import (
     UserSaveSchema,
     UserScreenshotSchema,
     UserStateSchema,
+    UserVideoSchema,
+    VideoSchema,
 )
 from endpoints.responses.snapshots import ChannelSchema, build_channel_schemas
 from handler.metadata.csdb_handler import CsdbMetadata
@@ -793,6 +795,8 @@ class DetailedRomSchema(RomSchema):
     """The caller's own screenshots for the rom."""
     all_user_screenshots: list[UserScreenshotSchema]
     """The gallery screenshots the caller can see: their own and other users' public ones. Thumbnails captured with saves and states are not included."""
+    user_videos: list[VideoSchema]
+    all_user_videos: list[UserVideoSchema]
     user_collections: list[UserCollectionSchema]
     """The collections containing the rom that the caller can see, both their own and other users' public ones, including smart collections."""
     all_user_notes: list[UserNoteSchema]
@@ -834,6 +838,9 @@ class DetailedRomSchema(RomSchema):
             ScreenshotSchema.model_validate(s)
             for s in db_rom.screenshots
             if s.user_id == user_id
+        ]
+        db_rom.user_videos = [  # type: ignore[attr-defined]
+            VideoSchema.model_validate(v) for v in db_rom.videos if v.user_id == user_id
         ]
         from handler.database import db_collection_handler
 
@@ -881,6 +888,22 @@ class DetailedRomSchema(RomSchema):
                 }
             )
             for s in gallery_screenshots
+        ]
+
+        from handler.database import db_video_handler
+
+        db_rom.all_user_videos = [  # type: ignore[attr-defined]
+            UserVideoSchema.model_validate(
+                {
+                    **VideoSchema.model_validate(v).model_dump(),
+                    "username": v.user.username,
+                    "user_avatar_path": v.user.avatar_path,
+                    "user_updated_at": v.user.updated_at,
+                }
+            )
+            for v in db_video_handler.get_rom_gallery_videos(
+                rom_id=db_rom.id, user_id=user_id
+            )
         ]
 
         # Saves/states visible to this user: own (public + private) plus other
@@ -946,4 +969,8 @@ class DetailedRomSchema(RomSchema):
 
     @field_validator("user_screenshots")
     def sort_user_screenshots(cls, v: list[ScreenshotSchema]) -> list[ScreenshotSchema]:
+        return sorted(v, key=lambda x: x.created_at, reverse=True)
+
+    @field_validator("user_videos")
+    def sort_user_videos(cls, v: list[VideoSchema]) -> list[VideoSchema]:
         return sorted(v, key=lambda x: x.created_at, reverse=True)

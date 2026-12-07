@@ -53,7 +53,7 @@ RomM's backend is responsible for:
 - **Library scanning**: detecting platforms and ROMs from the filesystem
 - **Metadata enrichment**: pulling game info from 10+ external providers
 - **User management**: permission groups, authentication, per-user game tracking
-- **Asset management**: saves, save states, screenshots, firmware/BIOS
+- **Asset management**: saves, save states, screenshots, videos, firmware/BIOS
 - **Device sync**: cross-device save synchronization
 - **Netplay**: real-time multiplayer room coordination
 - **Feed generation**: Tinfoil, WebRcade, PKGi, and other custom formats
@@ -283,7 +283,7 @@ Every model inherits `BaseModel` (`models/base.py`), which adds `created_at` and
 
 - A **platform** owns its **roms** and its **firmware**.
 - A **rom** owns its files, aggregated metadata and notes, and relates to sibling roms.
-- A **user** owns saves, states and screenshots (each tied to a rom), per-rom user data, collections, devices, client tokens and play sessions.
+- A **user** owns saves, states, screenshots and videos (each tied to a rom), per-rom user data, collections, devices, client tokens and play sessions.
 - A **channel** is one playthrough of one ROM file, keyed by its SHA-1 (or name and size when unhashed). A physical game has no file, so its channels key to its `fs_name` at size -1, which no file has, and routes name it by `rom_id` instead of `rom_file_id`. It points at its current **snapshot**, a fixed save plus a bank of states (`snapshot_states`); earlier snapshots form its history and stale pushes become branches. Devices record the snapshot they hold per channel (`device_channel_sync`), and pins keep a snapshot from pruning.
 - **Collections** come in three kinds: hand-picked (`collections_roms`), smart (saved filters) and virtual (a view over metadata).
 - **Permission groups** hold entity and action grants, hidden entities and age settings. A user adds their own grant overrides and hidden entities, and their age settings replace the group's when set.
@@ -373,7 +373,7 @@ A rom or platform hidden from a user, directly or by age limit, must be unreacha
 
 - A single fetch calls `assert_rom_visible`, `assert_platform_visible` or `assert_firmware_visible`. Each raises a 404, never a 403, so a hidden entity reads as a missing one.
 - A list query filters by the caller's `RomVisibilityFilter` in SQL, before any limit. Handler queries take the filter as a required argument, and a system caller passes `UNRESTRICTED` explicitly.
-- A save, state or screenshot reached only by its owner goes through `owned_rom_asset_or_404`. A download that also serves public assets checks owner-or-public itself, then calls `assert_rom_visible`, so sharing never overrides rom visibility.
+- A save, state, screenshot or video reached only by its owner goes through `owned_rom_asset_or_404`. A download that also serves public assets checks owner-or-public itself, then calls `assert_rom_visible`, so sharing never overrides rom visibility.
 - A socket broadcast goes to the rom's audience only.
 
 Files under `/assets/romm/resources/` are served by nginx without auth and are out of scope.
@@ -765,7 +765,8 @@ database is unavailable rather than the library being empty. Pass
 │   └── users/{user_id}/{rom_id}/
 │       ├── saves/
 │       ├── states/
-│       └── screenshots/
+│       ├── screenshots/
+│       └── videos/
 │
 └── config/
     └── config.yml                   # YAML configuration
