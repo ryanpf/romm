@@ -755,8 +755,28 @@ onMounted(async () => {
   const snapshotId = queryId(route.query.snapshot);
   if (snapshotId != null) {
     await bootFromSnapshot(snapshotId, queryId(route.query.state));
+  } else {
+    // ?save=<id> or ?state=<id> picks what the game resumes from.
+    const stateId = queryId(route.query.state);
+    const saveId = queryId(route.query.save);
+    const state = compatibleStates.value.find((s) => s.id === stateId);
+    const save = rom.value.user_saves.find((s) => s.id === saveId);
+    if (state) selectState(state);
+    else if (save) selectSave(save);
+  }
+
+  // ?autoplay=1 starts the game as the page loads, for launchers that open
+  // the player with no one there to press Play.
+  if (isAutoplay(route.query.autoplay)) {
+    await nextTick();
+    void onPlay();
   }
 });
+
+function isAutoplay(value: unknown): boolean {
+  const flag = Array.isArray(value) ? value[0] : value;
+  return flag !== undefined && flag !== "0" && flag !== "false";
+}
 
 // Drive the live-activity lifecycle off the deterministic running state:
 // announce on enter, clear + stop heartbeats on exit.
