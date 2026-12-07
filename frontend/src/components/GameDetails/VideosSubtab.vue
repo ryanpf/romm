@@ -12,7 +12,7 @@ import VideosTab, {
 import { useConfirm } from "@/composables/useConfirm";
 import { useRomSync } from "@/composables/useRomSync";
 import { useSnackbar } from "@/composables/useSnackbar";
-import { RBtn, RDropzone } from "@/lib";
+import { RButton, RDropzone } from "@/lib";
 import videoApi from "@/services/api/video";
 import storeAuth from "@/stores/auth";
 import type { DetailedRom } from "@/stores/roms";
@@ -142,7 +142,7 @@ async function submitEdit(isPublic: boolean) {
     <section class="r-videos__section">
       <header class="r-videos__head">
         <h3 class="r-videos__title">{{ t("rom.videos-section-mine") }}</h3>
-        <RBtn
+        <RButton
           v-if="myVideos.length > 0"
           variant="outlined"
           size="small"
@@ -150,7 +150,7 @@ async function submitEdit(isPublic: boolean) {
           @click="myDz?.open()"
         >
           {{ t("common.upload") }}
-        </RBtn>
+        </RButton>
       </header>
 
       <RDropzone

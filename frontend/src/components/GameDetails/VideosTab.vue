@@ -4,7 +4,7 @@
 // their owner.
 import { useI18n } from "vue-i18n";
 import PublicBadge from "@/components/shared/PublicBadge.vue";
-import { RAvatar, RBtn } from "@/lib";
+import { RAvatar, RButton } from "@/lib";
 import { userAvatarUrl } from "@/utils/userAvatar";
 
 export type VideoItem = {
@@ -72,7 +72,7 @@ const { t } = useI18n();
       />
 
       <div v-if="editable && video.isOwn" class="r-det-videos__actions">
-        <RBtn
+        <RButton
           icon="mdi-pencil-outline"
           size="small"
           variant="flat"
@@ -81,7 +81,7 @@ const { t } = useI18n();
           :tooltip="t('rom.edit-video')"
           @click="emit('edit', video)"
         />
-        <RBtn
+        <RButton
           icon="mdi-delete"
           size="small"
           variant="flat"

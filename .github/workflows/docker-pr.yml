@@ -12,6 +12,7 @@ on:
       - uv.lock
       - .python-version
       - .github/workflows/docker-pr.yml
+      - .github/scripts/check_romm_boot.sh
 
 # A new push cancels a PR's superseded run; each master commit keeps its own.
 concurrency:
@@ -27,7 +28,7 @@ jobs:
     timeout-minutes: 45
     services:
       mariadb:
-        image: mariadb:13.0.2
+        image: mariadb:13.1.2
         ports:
           - 3306:3306
         env:
@@ -58,39 +59,19 @@ jobs:
           tags: romm:pr
           cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/romm-buildcache:release-amd64
 
-      # Host networking reaches the MariaDB service on localhost. The image
-      # generates its own auth key and runs its own valkey when none is set.
-      - name: Start the container
+      - name: Check the container boots and its services stay up
         run: |
-          mkdir -p "$RUNNER_TEMP/library"
-          docker run -d --name romm --network host \
-            -e DB_HOST=127.0.0.1 \
-            -e DB_NAME=romm \
-            -e DB_USER=romm \
-            -e DB_PASSWD=passwd \
-            -v "$RUNNER_TEMP/library:/romm/library" \
-            romm:pr
+          mkdir -p "$RUNNER_TEMP/library" "$RUNNER_TEMP/config"
+          chmod a+rwx "$RUNNER_TEMP/library" "$RUNNER_TEMP/config"
+          printf 'streaming:\n  enabled: true\n' >"$RUNNER_TEMP/config/config.yml"
+          .github/scripts/check_romm_boot.sh
 
-      # Startup runs the migrations first, so a green heartbeat also means the
-      # image migrated a fresh database.
-      - name: Wait for the API through nginx
+      # TrueNAS apps run as a non-root user with every capability dropped and
+      # no-new-privileges.
+      - name: Boot as a non-root user without capabilities
         run: |
-          for i in $(seq 1 120); do
-            if curl -sf http://127.0.0.1:8080/api/heartbeat >/dev/null; then
-              echo "API up after ${i}s"
-              exit 0
-            fi
-            if [[ "$(docker inspect -f '{{.State.Running}}' romm)" != "true" ]]; then
-              echo "::error::The container exited during startup"
-              exit 1
-            fi
-            sleep 1
-          done
-          echo "::error::The API did not answer within 120s"
-          exit 1
-
-      - name: Check the frontend is served
-        run: curl -sf http://127.0.0.1:8080/ | grep -q '<div id="app"'
+          docker rm -f romm
+          .github/scripts/check_romm_boot.sh --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges
 
       - name: Dump container logs
         if: failure()

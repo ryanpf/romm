@@ -82,7 +82,7 @@ function mountSubtab(videos: UserVideoSchema[]) {
       stubs: {
         VideosTab,
         RDropzone,
-        RBtn: true,
+        RButton: true,
         ScreenshotEditDialog: true,
       },
     },

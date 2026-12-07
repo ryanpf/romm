@@ -66,7 +66,16 @@ def _poster_filename(video_filename: str, poster: UploadFile) -> str:
     return poster_filename
 
 
-@protected_route(router.post, "", [Scope.ASSETS_WRITE])
+@protected_route(
+    router.post,
+    "",
+    [Scope.ASSETS_WRITE],
+    responses={
+        status.HTTP_400_BAD_REQUEST: {},
+        status.HTTP_404_NOT_FOUND: {},
+        status.HTTP_413_CONTENT_TOO_LARGE: {},
+    },
+)
 async def add_video(
     request: Request,
     rom_id: int,

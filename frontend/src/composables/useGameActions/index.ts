@@ -29,6 +29,7 @@ import {
   getSoleRomFile,
   isNintendoDSRom,
 } from "@/utils";
+import { playerPath, type PlayerSlug } from "@/utils/playerPath";
 
 export interface GameActionsOptions {
   /** Resolver for the cover element to morph from when `play()` navigates to
@@ -43,8 +44,6 @@ export interface GameActionsOptions {
 /** Which player a launch is asking for. "auto" lets availability decide. */
 export type PlayTarget = "auto" | "local" | "stream";
 
-type PlayerSlug = "stream" | "jsdos" | "ejs" | "pico8" | "easyrpg" | "ruffle";
-
 // A conversion can take a while on large discs; stop polling after about an hour.
 const FORMAT_POLL_SECONDS = 30;
 const FORMAT_POLL_LIMIT = 120;
@@ -54,10 +53,6 @@ const pendingFormatDownloads = new Set<string>();
 // Validate flashpoint game IDs are UUIDs
 const FLASHPOINT_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-function isSteamAppId(id: number | null | undefined): id is number {
-  return Number.isSafeInteger(id) && (id as number) > 0;
-}
 
 export function useGameActions(
   getRom: () => SimpleRom | null | undefined,
@@ -156,7 +151,7 @@ export function useGameActions(
 
   // A session someone else opened to other players on this exact ROM. Read
   // from the store, never fetched here: this composable is instantiated once
-  // per GameActionBtn, and a fetch per instance would be a request storm.
+  // per GameActionButton, and a fetch per instance would be a request storm.
   const joinableSession = computed(() => {
     const rom = getRom();
     if (!rom) return null;
@@ -326,8 +321,6 @@ export function useGameActions(
     );
   });
 
-  const canOpenInSteam = computed(() => isSteamAppId(getRom()?.steam_id));
-
   // Launching a game the user deliberately shelved asks first. `retired` /
   // `never_playing` encode an opt-in "don't play" intent; the prompt is
   // gated by a per-user preference (on by default).
@@ -403,7 +396,7 @@ export function useGameActions(
     // Last, because the play page offers the native launch beside whichever
     // in-browser core the branches above would have picked.
     else if (canPlayNative.value) slug = "ejs";
-    return slug ? `/rom/${rom.id}/${slug}` : null;
+    return slug ? playerPath(rom.id, slug) : null;
   }
 
   // Joining is its own navigation: the stream view claims a container when it
@@ -523,26 +516,16 @@ export function useGameActions(
     emitter?.emit("showQRCodeDialog", rom);
   }
 
-  function openAppLink(href: string) {
-    const a = document.createElement("a");
-    a.href = href;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  }
-
   // Launch the game in installed Flashpoint
   function openInFlashpoint() {
     const rom = getRom();
     if (!rom?.flashpoint_id || !FLASHPOINT_ID_RE.test(rom.flashpoint_id))
       return;
-    openAppLink(`flashpoint://${rom.flashpoint_id}`);
-  }
-
-  function openInSteam() {
-    const steamId = getRom()?.steam_id;
-    if (!isSteamAppId(steamId)) return;
-    openAppLink(`steam://run/${steamId}`);
+    const a = document.createElement("a");
+    a.href = `flashpoint://${rom.flashpoint_id}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   // Copies the API download URL (origin + /api/roms/.../content/...) so
@@ -655,7 +638,6 @@ export function useGameActions(
     canShareQR,
     canInstallOnDevice,
     canOpenInFlashpoint,
-    canOpenInSteam,
     canDownload,
     downloadFormats,
     canPlay,
@@ -688,7 +670,6 @@ export function useGameActions(
     shareQR,
     installOnDevice,
     openInFlashpoint,
-    openInSteam,
     copyDownloadLink,
     manageCollections,
     refreshMetadata,
@@ -703,7 +684,7 @@ export function useGameActions(
 export type GameActions = ReturnType<typeof useGameActions>;
 
 /** Injection key for sharing one `useGameActions` instance down a subtree.
- *  A GameCard hosts ~6 GameActionBtn children (play / download / collection /
+ *  A GameCard hosts ~6 GameActionButton children (play / download / collection /
  *  favorite / status / more); each one re-instantiating the full composable
  *  (i18n + router + emitter + two stores + `useCan`×2 + favorite/can-play
  *  computeds) is what made a virtualised grid of cards thousands of live
