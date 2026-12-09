@@ -2,6 +2,7 @@ import pytest
 from tests.factories import make_save
 
 from handler.database import db_rom_handler, db_save_handler, db_snapshot_handler
+from handler.database.base_handler import sync_session
 from handler.snapshots.file_key import FileKey
 from handler.snapshots.legacy import channel_label, may_load, sync_file
 from models.assets import Save
@@ -163,6 +164,31 @@ def test_another_roms_channel_on_a_copy_of_the_file_is_not_the_slots(
     save = make_save(rom, admin_user, "a.srm", slot="autosave")
 
     assert save.channel_id is not None and save.channel_id != theirs.id
+
+
+def test_a_slot_finds_its_channel_among_a_folders_many_files(
+    rom: Rom, admin_user: User, game_file: RomFile, executed_statements: list[str]
+):
+    # An unpacked game folder (a Ren'Py build, say) runs to tens of thousands of
+    # files; a query with a condition per file outlasted the request.
+    with sync_session.begin() as session:
+        session.add_all(
+            RomFile(
+                rom_id=rom.id,
+                file_name=f"asset{i:04}.webp",
+                file_path=rom.fs_path,
+                file_size_bytes=i,
+            )
+            for i in range(1, 3001)
+        )
+    on_asset = _channel(
+        admin_user, rom, FileKey(sha1=None, name="asset2999.webp", size=2999)
+    )
+
+    save = make_save(rom, admin_user, "a.srm", slot="autosave")
+
+    assert save.channel_id == on_asset.id
+    assert max(s.count("target_file_name") for s in executed_statements) < 10
 
 
 def test_a_channel_on_a_file_the_rom_no_longer_holds_is_not_the_slots(

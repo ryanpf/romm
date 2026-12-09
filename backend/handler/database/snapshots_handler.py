@@ -362,23 +362,36 @@ def channel_for_slot(
     if key is None:
         return None
     named = (
+        Channel.user_id == user_id,
+        Channel.platform_id == rom.platform_id,
+        # Clients vary a slot's case; MariaDB's collation ignores it, PostgreSQL's doesn't.
+        func.lower(Channel.label) == label.lower(),
+    )
+    existing = session.scalar(
         select(Channel.id)
-        .where(
-            Channel.user_id == user_id,
-            Channel.platform_id == rom.platform_id,
-            # Clients vary a slot's case; MariaDB's collation ignores it, PostgreSQL's doesn't.
-            func.lower(Channel.label) == label.lower(),
-        )
+        .where(*named, _keyed_to(key))
         .order_by(Channel.created_at)
         .limit(1)
     )
-    existing = session.scalar(named.where(_keyed_to(key)))
     # A file added to the ROM can move its sync file, and the ROM's channel
     # on another of its files is still the slot's.
     others = [k for k in map(FileKey.of_file, files) if k != key]
     if existing is None and others:
-        existing = session.scalar(
-            named.where(Channel.rom_id == rom_id, or_(*map(_keyed_to, others)))
+        # Matched here rather than in SQL: a ROM folder can hold tens of
+        # thousands of files, too many conditions for one query, while the
+        # user has few channels of this label on the ROM.
+        candidates = session.scalars(
+            select(Channel)
+            .where(*named, Channel.rom_id == rom_id)
+            .order_by(Channel.created_at)
+        ).all()
+        existing = next(
+            (
+                channel.id
+                for channel in candidates
+                if any(FileKey.of_channel(channel).matches(k) for k in others)
+            ),
+            None,
         )
     if existing is not None or not create:
         return existing
